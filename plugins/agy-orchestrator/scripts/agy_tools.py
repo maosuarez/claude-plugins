@@ -113,13 +113,34 @@ def clean_line(line: str) -> str | None:
     s = re.sub(r"^[\s*•\-–>✓✔●○\u2192]+", "", s)            # bullets and markers
     s = re.sub(r"\s*[\[(](default|current|selected)[\])]\s*$", "", s, flags=re.I)
     s = re.sub(r"\s+[✓✔*]$", "", s).strip()
+    # `agy models` prints "id<TAB>label" (e.g. "gemini-helium-medium\tGemini Helium (Medium)").
+    # Keep it as "id\tlabel"; only the id is ever passed to agy or saved.
+    parts = re.split(r"\t+|\s{2,}", s, maxsplit=1)
+    if len(parts) == 2 and parts[0] and " " not in parts[0]:
+        s = parts[0].strip() + "\t" + parts[1].strip()
     return s or None
+
+
+def model_id(entry: str) -> str:
+    """The value agy accepts for --model: the first field of an `agy models` line."""
+    return re.split(r"\t|\s{2,}", entry.strip(), maxsplit=1)[0].strip()
+
+
+def model_label(entry: str) -> str:
+    parts = re.split(r"\t|\s{2,}", entry.strip(), maxsplit=1)
+    return parts[1].strip() if len(parts) == 2 else ""
+
+
+def show(entry: str) -> str:
+    label = model_label(entry)
+    return f"{model_id(entry)} ({label})" if label else model_id(entry)
 
 
 def list_models(refresh: bool = False) -> list[str]:
     ensure_data_dir()
     if not refresh and CACHE_FILE.exists() and time.time() - CACHE_FILE.stat().st_mtime < CACHE_TTL:
-        return [l for l in CACHE_FILE.read_text().splitlines() if l.strip()]
+        cached = [clean_line(l) for l in CACHE_FILE.read_text().splitlines()]
+        return [c for c in cached if c]
     try:
         out = run([AGY, "models"], timeout=60)
     except Exception:  # noqa: BLE001
@@ -145,13 +166,14 @@ def _tokens(s: str) -> list[str]:
 
 
 def resolve(text: str, models: list[str]) -> list[str]:
-    """Models matching the text: exact match first, otherwise word by word."""
+    """Model ids matching the text: exact id or label first, otherwise word by word."""
     t = _norm(text)
-    exact = [m for m in models if _norm(m) == t]
+    exact = [model_id(m) for m in models if t in (_norm(model_id(m)), _norm(model_label(m)), _norm(m))]
     if exact:
-        return exact
+        return list(dict.fromkeys(exact))
     q = _tokens(text)
-    return [m for m in models if q and all(p in _tokens(m) for p in q)]
+    return list(dict.fromkeys(model_id(m) for m in models
+                              if q and all(p in _tokens(m.replace("-", " ")) for p in q)))
 
 
 def route(task: str, models: list[str]) -> tuple[str | None, str]:
@@ -163,19 +185,25 @@ def route(task: str, models: list[str]) -> tuple[str | None, str]:
         return None, "agy listed no models; using agy's default model"
     for family, efforts in prefs:
         candidates = [m for m in models if family in m.lower()]
+        why = f"{family} is the first available choice for '{task}'"
         if not candidates:
             continue
         for eff in efforts:
             for m in candidates:
-                if f"({eff.lower()})" in m.lower() or m.lower().endswith(" " + eff.lower()):
-                    return m, f"{family} is the first available choice for '{task}'"
-        return candidates[0], f"{family} is the first available choice for '{task}'"
-    return models[0], "no preferred family is in your plan; using the first model agy lists"
+                e = eff.lower()
+                if (f"({e})" in m.lower() or model_id(m).lower().endswith("-" + e)
+                        or model_label(m).lower().endswith(" " + e)):
+                    return model_id(m), why
+        return model_id(candidates[0]), why
+    return model_id(models[0]), "no preferred family is in your plan; using the first model agy lists"
 
 
 def saved_model() -> str | None:
     if MODEL_FILE.exists():
-        v = MODEL_FILE.read_text().strip()
+        raw = MODEL_FILE.read_text().strip()
+        v = model_id(raw) if raw else ""
+        if v != raw:  # older versions saved "id<TAB>label": repair the file
+            MODEL_FILE.write_text(v + "\n" if v else "")
         return v or None
     return None
 
@@ -186,11 +214,11 @@ HELP = """/agy and /agy-raw talk to Antigravity (agy) directly, in read-only mod
 
 - /agy <question>: agy answers and Claude presents and briefly explains it (few tokens, Haiku).
 - /agy-raw <question>: shows agy's answer as is, without Claude (0 Claude tokens).
-- /agy --model <name> <question>: use another model for this question only.
+- /agy --model <id> <question>: use another model for this question only.
 - /agy --task <type> <question>: let the router pick the model for that task type.
 - /agy models: list the models in your plan and which one each task type uses.
 - /agy model: show the default model for /agy.
-- /agy model <name>: change it (accepts "helium", "neon high", or the exact name).
+- /agy model <id>: change it (the id from /agy models, e.g. gemini-helium-high; "helium high" also works).
 - /agy model auto: go back to automatic routing.
 - /agy usage: show your agy quota.
 - /agy help: this help.
@@ -205,12 +233,13 @@ def cmd_models() -> str:
     current = saved_model()
     lines = ["Models in your Antigravity plan", ""]
     for m in models:
-        lines.append(f"- {m}" + ("  <- /agy default" if m == current else ""))
+        lines.append(f"- {show(m)}" + ("  <- /agy default" if model_id(m) == current else ""))
     lines += ["", f"/agy model: {current or 'automatic (routed by task)'}", "",
               "Routing by task type with your plan", ""]
     for task in ROUTES:
         m, _ = route(task, models)
         lines.append(f"- {task}: {m or 'agy default'}")
+    lines += ["", "Change it with: /agy model <id>   (for example /agy model " + model_id(models[0]) + ")"]
     return "\n".join(lines)
 
 
@@ -226,13 +255,19 @@ def cmd_model(args: list[str]) -> str:
     if not models:
         return "Could not read `agy models`, so nothing changed."
     matches = resolve(text, models)
+    extra = ""
+    if not matches and len(args) > 1:
+        # "/agy model gemini-helium-medium hello": take only the first word as the model
+        matches = resolve(args[0], models)
+        extra = (f"\nIgnored the rest ('{' '.join(args[1:])}'). "
+                 "To ask something, use /agy <question> or /agy --model <id> <question>.")
     if not matches:
         return f"No model in your plan matches '{text}'.\n\n" + cmd_models()
     if len(matches) > 1:
-        return (f"'{text}' matches several models. Be more specific:\n"
+        return (f"'{text}' matches several models. Use one of these ids:\n"
                 + "\n".join(f"- {m}" for m in matches))
     MODEL_FILE.write_text(matches[0] + "\n")
-    return f"Done: the /agy default model is now {matches[0]}."
+    return f"Done: the /agy default model is now {matches[0]}.{extra}"
 
 
 def cmd_usage() -> str:
@@ -280,7 +315,7 @@ def cmd_question(args: list[str], cwd: str) -> str:
     models = list_models()
     reason = ""
     if model:
-        matches = resolve(model, models) if models else [model]
+        matches = resolve(model, models) if models else [model_id(model)]
         if len(matches) != 1:
             return f"'{model}' does not identify a single model in your plan. Use `/agy models`."
         model, reason = matches[0], "chosen by you"
@@ -383,7 +418,7 @@ def main() -> int:
         print(dispatch(rest, os.getcwd()))
         return 0
     if sub == "models":
-        print("\n".join(list_models(refresh=True)))
+        print("\n".join(model_id(m) for m in list_models(refresh=True)))
         return 0
     if sub == "route":
         if not rest:

@@ -1,7 +1,7 @@
 ---
 name: agy
 description: Ask Antigravity (agy) in read-only mode; Claude presents and briefly explains its answer. Subcommands to list and change the model.
-argument-hint: "<question> | models | model [name|auto] | usage | help | --model <m> <question> | --task <type> <question>"
+argument-hint: "<question> | models | model [id|auto] | usage | help | --model <id> <question> | --task <type> <question>"
 disable-model-invocation: true
 model: haiku
 effort: low

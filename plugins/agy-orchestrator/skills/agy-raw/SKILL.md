@@ -1,7 +1,7 @@
 ---
 name: agy-raw
 description: Shows Antigravity's (agy) answer as is, without Claude processing it (0 Claude tokens).
-argument-hint: "<question> | models | model [name|auto] | usage | help"
+argument-hint: "<question> | models | model [id|auto] | usage | help"
 disable-model-invocation: true
 model: haiku
 effort: low

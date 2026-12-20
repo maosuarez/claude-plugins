@@ -93,7 +93,7 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/agy-implement.sh" \
 Useful options:
 
 - `--task <type>`: **always pick a type**; the router chooses the best model available in the user's plan (section 7). Types: `mechanical`, `implementation`, `debugging`, `reasoning`, `long-context`, `security`, `frontend`, `terminal`.
-- `--model "<exact name>"`: only if the user asked for a model. Wins over `--task`. Names come from `agy models`; never invent them.
+- `--model "<id>"`: only if the user asked for a model. Wins over `--task`. Use the id (first column) from `agy models`, such as `gemini-helium-high`; never invent one.
 - `--effort high`: only if the user asks for it.
 - `--base <ref>`: starting branch or commit (default `HEAD`). Note: the user's uncommitted changes do **not** travel to the worktree; tell them if there are any.
 - `--allow-cmd 'regex:make (test|lint)'`: allow one more command so `agy` can verify its work (for example when the project uses `make` or `docker compose run tests`).
