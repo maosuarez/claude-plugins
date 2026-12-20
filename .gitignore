@@ -1,0 +1,22 @@
+# OS and editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Local secrets and settings (never commit these)
+.env
+.env.*
+*.pem
+*.key
+.claude/settings.local.json
+
+# Build artifacts
+*.zip
+dist/

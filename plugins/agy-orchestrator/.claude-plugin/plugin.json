@@ -1,0 +1,19 @@
+{
+  "name": "agy-orchestrator",
+  "version": "0.3.0",
+  "description": "Claude orchestrates and validates; Antigravity CLI (agy) implements in an isolated worktree. /agy and /agy-raw talk to agy directly with few or zero Claude tokens.",
+  "author": {
+    "name": "maosuarez",
+    "url": "https://github.com/maosuarez"
+  },
+  "license": "MIT",
+  "keywords": [
+    "antigravity",
+    "agy",
+    "gemini",
+    "orchestration",
+    "worktree"
+  ],
+  "repository": "https://github.com/maosuarez/claude-plugins",
+  "homepage": "https://github.com/maosuarez/claude-plugins/tree/main/plugins/agy-orchestrator"
+}

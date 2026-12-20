@@ -1,0 +1,17 @@
+{
+  "description": "Runs Antigravity for /agy and /agy-raw before Claude sees the command",
+  "hooks": {
+    "UserPromptExpansion": [
+      {
+        "matcher": "^([A-Za-z0-9_.-]+:)?agy(-raw)?$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/scripts/agy_tools.py\" hook",
+            "timeout": 900
+          }
+        ]
+      }
+    ]
+  }
+}

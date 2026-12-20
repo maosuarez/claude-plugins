@@ -1,0 +1,22 @@
+{
+  "name": "maosuarez-plugins",
+  "description": "Claude Code plugins by maosuarez",
+  "owner": {
+    "name": "maosuarez"
+  },
+  "plugins": [
+    {
+      "name": "agy-orchestrator",
+      "source": "./plugins/agy-orchestrator",
+      "description": "Claude orchestrates and validates; Antigravity CLI (agy) implements in an isolated worktree. Adds /agy and /agy-raw to talk to agy directly.",
+      "category": "development",
+      "keywords": [
+        "antigravity",
+        "agy",
+        "gemini",
+        "orchestration",
+        "worktree"
+      ]
+    }
+  ]
+}
